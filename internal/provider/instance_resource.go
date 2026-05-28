@@ -29,15 +29,17 @@ type InstanceResource struct {
 }
 
 type InstanceModel struct {
-	ID         types.String `tfsdk:"id"`
-	Name       types.String `tfsdk:"name"`
-	Plan       types.String `tfsdk:"plan"`
-	Image      types.String `tfsdk:"image"`
-	NetworkID  types.String `tfsdk:"network_id"`
-	KeypairID  types.String `tfsdk:"keypair"`
-	PublicIP   types.Bool   `tfsdk:"public_ip"`
-	IPAddress  types.String `tfsdk:"ip_address"`
-	Status     types.String `tfsdk:"status"`
+	ID               types.String `tfsdk:"id"`
+	Name             types.String `tfsdk:"name"`
+	Plan             types.String `tfsdk:"plan"`
+	Image            types.String `tfsdk:"image"`
+	NetworkID        types.String `tfsdk:"network_id"`
+	KeypairID        types.String `tfsdk:"keypair"`
+	PublicIP         types.Bool   `tfsdk:"public_ip"`
+	IPAddress        types.String `tfsdk:"ip_address"`
+	Status           types.String `tfsdk:"status"`
+	OSFamily         types.String `tfsdk:"os_family"`
+	DefaultLoginUser types.String `tfsdk:"default_login_user"`
 }
 
 
@@ -134,6 +136,19 @@ func (r *InstanceResource) Schema(_ context.Context, _ resource.SchemaRequest, r
 				MarkdownDescription: "Server lifecycle state (BUILD, ACTIVE, ERROR, etc.).",
 				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
+			"os_family": schema.StringAttribute{
+				Computed: true,
+				MarkdownDescription: "OS family of the chosen image: `linux`, `windows`, or `bsd`. " +
+					"Use this to branch your `provisioner` blocks — SSH for `linux`/`bsd`, WinRM/RDP for `windows`.",
+				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
+			},
+			"default_login_user": schema.StringAttribute{
+				Computed: true,
+				MarkdownDescription: "Default cloud-init login user for the chosen image (e.g. `ubuntu`, `ec2-user`, " +
+					"`sws-user`, `Administrator`). Wire this directly into `connection { user = ... }` so your " +
+					"Terraform config works identically against Linux and Windows images.",
+				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
+			},
 		},
 	}
 }
@@ -217,6 +232,8 @@ func (r *InstanceResource) Create(ctx context.Context, req resource.CreateReques
 		plan.ID = types.StringValue(created.ID)
 		plan.Status = types.StringValue("ERROR")
 		plan.IPAddress = types.StringValue("")
+		plan.OSFamily = types.StringValue("")
+		plan.DefaultLoginUser = types.StringValue("")
 		resp.Diagnostics.AddError("instance create failed", "server entered ERROR state")
 		return
 	}
@@ -247,6 +264,8 @@ func (r *InstanceResource) Create(ctx context.Context, req resource.CreateReques
 					ip = fixedIP
 				}
 				plan.IPAddress = types.StringValue(ip)
+				plan.OSFamily = types.StringValue(final.OSFamily)
+				plan.DefaultLoginUser = types.StringValue(final.DefaultLoginUser)
 				resp.Diagnostics.Append(resp.State.Set(ctx, plan)...)
 				return
 			}
@@ -262,16 +281,20 @@ func (r *InstanceResource) Create(ctx context.Context, req resource.CreateReques
 	plan.ID = types.StringValue(created.ID)
 	plan.Status = types.StringValue(final.Status)
 	plan.IPAddress = types.StringValue(ip)
+	plan.OSFamily = types.StringValue(final.OSFamily)
+	plan.DefaultLoginUser = types.StringValue(final.DefaultLoginUser)
 	resp.Diagnostics.Append(resp.State.Set(ctx, plan)...)
 }
 
 // serverGetResponse mirrors the python-backend _fmt_server() shape.
 // addresses is a {network_name: [{addr, OS-EXT-IPS:type, ...}, ...]} dict.
 type serverGetResponse struct {
-	ID        string                     `json:"id"`
-	Name      string                     `json:"name"`
-	Status    string                     `json:"status"`
-	Addresses map[string][]map[string]any `json:"addresses"`
+	ID               string                      `json:"id"`
+	Name             string                      `json:"name"`
+	Status           string                      `json:"status"`
+	Addresses        map[string][]map[string]any `json:"addresses"`
+	OSFamily         string                      `json:"os_family"`
+	DefaultLoginUser string                      `json:"default_login_user"`
 }
 
 // extractIPs returns (floatingIP, fixedIP) from the backend addresses dict.
@@ -329,6 +352,8 @@ func (r *InstanceResource) Read(ctx context.Context, req resource.ReadRequest, r
 		ip = fixed
 	}
 	state.IPAddress = types.StringValue(ip)
+	state.OSFamily = types.StringValue(got.OSFamily)
+	state.DefaultLoginUser = types.StringValue(got.DefaultLoginUser)
 	resp.Diagnostics.Append(resp.State.Set(ctx, state)...)
 }
 
