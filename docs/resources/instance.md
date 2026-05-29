@@ -76,6 +76,7 @@ you run Terraform from.
 - `network_id` (string) — Network UUID. Defaults to the project's default network.
 - `keypair` (string) — Keypair name to inject for SSH access. (Windows images use password-only auth — keypair is ignored.)
 - `public_ip` (bool) — Allocate + associate a public IP after ACTIVE. Default `true`.
+- `region` (string) — *(added in v0.4.8)* Region to place the instance: `ng-abuja-1` or `ng-lagos-1`. Set this to confirm placement in `terraform plan` output without chasing the value through the network's region attribute. **Precedence** (highest wins): `region` on this resource → `region` on the chosen `sws_network` → `SWS_REGION` env var → `region` on the provider block → default `ng-abuja-1`.
 
 ## Attribute Reference
 
@@ -85,6 +86,7 @@ In addition to the arguments above, the following attributes are exported:
 - `ip_address` (string) — Public IP if allocated, else fixed IP.
 - `status` (string) — `BUILD` / `ACTIVE` / `ERROR` / etc.
 - `os_family` (string) — *(added in v0.4.6)* `linux`, `windows`, or `bsd`. Derived from the image's name and `os_distro` property. Use this to branch your `provisioner` / `connection` block by OS.
+- `availability_zone` (string) — *(added in v0.4.8)* AZ the scheduler picked (e.g. `nova`, `compute01`). Surfaced after the instance reaches ACTIVE.
 - `default_login_user` (string) — *(added in v0.4.6)* Cloud-init's default login user for the chosen image. Examples: `ubuntu`, `ec2-user`, `cloud-user`, `rocky`, `sws-user` (Savannaa Linux), `Administrator` (Windows). Wire this directly into `connection { user = ... }` so the same HCL works against every supported image.
 
 ## Import
