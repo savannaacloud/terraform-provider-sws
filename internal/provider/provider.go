@@ -4,12 +4,14 @@ package provider
 import (
 	"context"
 	"os"
+	"runtime"
 
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/provider"
 	"github.com/hashicorp/terraform-plugin-framework/provider/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-log/tflog"
 )
 
 // SwsProvider satisfies the provider.Provider interface.
@@ -74,6 +76,21 @@ func (p *SwsProvider) Schema(_ context.Context, _ provider.SchemaRequest, resp *
 }
 
 func (p *SwsProvider) Configure(ctx context.Context, req provider.ConfigureRequest, resp *provider.ConfigureResponse) {
+	// Always log a startup line so terraform's debug log contains real
+	// provider context. Useful when triaging plugin-handshake bug
+	// reports (especially Windows-only ones) where the underlying
+	// hashicorp/go-plugin output is otherwise the only signal.
+	tflog.Info(ctx, "sws provider startup", map[string]any{
+		"version":      p.version,
+		"os":           runtime.GOOS,
+		"arch":         runtime.GOARCH,
+		"go_version":   runtime.Version(),
+		"sws_api_url_env_set":      os.Getenv("SWS_API_URL") != "",
+		"sws_api_key_env_set":      os.Getenv("SWS_API_KEY") != "",
+		"sws_region_env_set":       os.Getenv("SWS_REGION") != "",
+		"sws_project_name_env_set": os.Getenv("SWS_PROJECT_NAME") != "",
+	})
+
 	var data SwsProviderModel
 	resp.Diagnostics.Append(req.Config.Get(ctx, &data)...)
 	if resp.Diagnostics.HasError() {
