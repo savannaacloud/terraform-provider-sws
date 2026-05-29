@@ -40,6 +40,8 @@ type InstanceModel struct {
 	Status           types.String `tfsdk:"status"`
 	OSFamily         types.String `tfsdk:"os_family"`
 	DefaultLoginUser types.String `tfsdk:"default_login_user"`
+	Region           types.String `tfsdk:"region"`
+	AvailabilityZone types.String `tfsdk:"availability_zone"`
 }
 
 
@@ -149,6 +151,27 @@ func (r *InstanceResource) Schema(_ context.Context, _ resource.SchemaRequest, r
 					"Terraform config works identically against Linux and Windows images.",
 				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
+			"region": schema.StringAttribute{
+				Optional: true,
+				Computed: true,
+				MarkdownDescription: "Region the instance is placed in: `ng-abuja-1` or `ng-lagos-1`. " +
+					"**Precedence** (highest wins): " +
+					"`region` on this resource > `region` on the chosen `sws_network` > `SWS_REGION` env var > " +
+					"`region` on the provider block > default `ng-abuja-1`. " +
+					"Set this explicitly to confirm placement in `terraform plan` output without having " +
+					"to chase the value through the network's region attribute.",
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.RequiresReplace(),
+					stringplanmodifier.UseStateForUnknown(),
+				},
+			},
+			"availability_zone": schema.StringAttribute{
+				Computed: true,
+				MarkdownDescription: "AZ the scheduler picked, e.g. `nova` or `compute01`. " +
+					"Returned by the API after the instance reaches ACTIVE — surfaced here so it shows up in plan " +
+					"on subsequent `terraform plan` runs without rebuilding.",
+				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
+			},
 		},
 	}
 }
@@ -192,6 +215,9 @@ func (r *InstanceResource) Create(ctx context.Context, req resource.CreateReques
 		"name":      plan.Name.ValueString(),
 		"flavor_id": flavorID,
 		"image_id":  plan.Image.ValueString(),
+	}
+	if !plan.Region.IsNull() && !plan.Region.IsUnknown() && plan.Region.ValueString() != "" {
+		body["region"] = plan.Region.ValueString()
 	}
 	if !plan.NetworkID.IsNull() && plan.NetworkID.ValueString() != "" {
 		body["networks"] = []map[string]string{{"uuid": plan.NetworkID.ValueString()}}
@@ -266,6 +292,8 @@ func (r *InstanceResource) Create(ctx context.Context, req resource.CreateReques
 				plan.IPAddress = types.StringValue(ip)
 				plan.OSFamily = types.StringValue(final.OSFamily)
 				plan.DefaultLoginUser = types.StringValue(final.DefaultLoginUser)
+				plan.Region = types.StringValue(final.Region)
+				plan.AvailabilityZone = types.StringValue(final.AvailabilityZone)
 				resp.Diagnostics.Append(resp.State.Set(ctx, plan)...)
 				return
 			}
@@ -283,6 +311,8 @@ func (r *InstanceResource) Create(ctx context.Context, req resource.CreateReques
 	plan.IPAddress = types.StringValue(ip)
 	plan.OSFamily = types.StringValue(final.OSFamily)
 	plan.DefaultLoginUser = types.StringValue(final.DefaultLoginUser)
+	plan.Region = types.StringValue(final.Region)
+	plan.AvailabilityZone = types.StringValue(final.AvailabilityZone)
 	resp.Diagnostics.Append(resp.State.Set(ctx, plan)...)
 }
 
@@ -295,6 +325,8 @@ type serverGetResponse struct {
 	Addresses        map[string][]map[string]any `json:"addresses"`
 	OSFamily         string                      `json:"os_family"`
 	DefaultLoginUser string                      `json:"default_login_user"`
+	Region           string                      `json:"region"`
+	AvailabilityZone string                      `json:"OS-EXT-AZ:availability_zone"`
 }
 
 // extractIPs returns (floatingIP, fixedIP) from the backend addresses dict.
@@ -354,6 +386,8 @@ func (r *InstanceResource) Read(ctx context.Context, req resource.ReadRequest, r
 	state.IPAddress = types.StringValue(ip)
 	state.OSFamily = types.StringValue(got.OSFamily)
 	state.DefaultLoginUser = types.StringValue(got.DefaultLoginUser)
+	state.Region = types.StringValue(got.Region)
+	state.AvailabilityZone = types.StringValue(got.AvailabilityZone)
 	resp.Diagnostics.Append(resp.State.Set(ctx, state)...)
 }
 
