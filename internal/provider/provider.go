@@ -160,6 +160,9 @@ func (p *SwsProvider) Resources(_ context.Context) []func() resource.Resource {
 		NewVaultSecretResource,
 		NewAlarmResource,
 		NewTagResource,
+		// CSPM (Security Hub)
+		NewCspmSuppressionResource,
+		NewCspmControlResource,
 	}
 }
 
@@ -170,6 +173,8 @@ func (p *SwsProvider) DataSources(_ context.Context) []func() datasource.DataSou
 		// v0.2 — lookups by name
 		NewNetworkDataSource,
 		NewSecurityGroupDataSource,
+		// CSPM (Security Hub)
+		NewCspmFindingsDataSource,
 	}
 }
 
