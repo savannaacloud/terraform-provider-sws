@@ -59,6 +59,31 @@ resource "sws_instance" "web" {
 output "ip" { value = sws_instance.web.ip_address }
 ```
 
+## Regions
+
+Everything is scoped to a region. The live ones today:
+
+| Slug | Location |
+|------|----------|
+| `ng-lagos-1` | Lagos, Nigeria |
+| `ng-abuja-1` | Abuja, Nigeria |
+
+Planned regions (`gh-accra-1`, `ke-nairobi-1`, `za-capetown-1`, `tz-daressalaam-1`,
+`ma-casablanca-1`) are listed by the data source but cannot be deployed into yet.
+
+Rather than copying a slug out of a document that can age, read them from the platform:
+
+```hcl
+data "sws_regions" "all" {}
+
+output "available" { value = data.sws_regions.all.ids }     # ["ng-lagos-1", "ng-abuja-1"]
+output "current"   { value = data.sws_regions.all.current } # this provider's region
+```
+
+⚠ A resource is created in the region its provider block names — **check it matches the
+one you are looking at in the console** before the first apply. Use provider aliases to
+manage more than one region from a single configuration.
+
 ## Authentication
 
 Generate an API key in the console at **Account → API Keys** (`ctk_…`).
@@ -98,7 +123,7 @@ terraform plan          # No changes. Your infrastructure matches the configurat
 - `api_url` (String) — Savannaa API base URL. Default `https://savannaa.com` or env `SWS_API_URL`.
 - `api_key` (String, Sensitive) — API key from **Account → API Keys**. Default env `SWS_API_KEY`.
 - `project_name` (String) — Project name. Default env `SWS_PROJECT_NAME`.
-- `region` (String) — `ng-abuja-1` or `ng-lagos-1`. Default `ng-abuja-1` or env `SWS_REGION`.
+- `region` (String) — the region slug to work in. Default `ng-abuja-1`, or env `SWS_REGION`.
 
 ## What's in v0.5
 
@@ -121,7 +146,8 @@ terraform plan          # No changes. Your infrastructure matches the configurat
 `sws_backup_policy`, `sws_bastion`, `sws_vpc_peering`, `sws_vault_secret`,
 `sws_alarm`, `sws_tag`.
 
-**Data sources (lookup by name):** `sws_image`, `sws_plan`, `sws_network`,
-`sws_security_group`.
+**Data sources:** `sws_image`, `sws_plan`, `sws_network`, `sws_security_group`
+(lookup by name), `sws_cspm_findings`, and **`sws_regions`** — every region with its
+slug, so a configuration never hard-codes one.
 
 See the sidebar for each resource's full schema and examples.

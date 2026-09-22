@@ -181,6 +181,8 @@ func (p *SwsProvider) DataSources(_ context.Context) []func() datasource.DataSou
 		NewSecurityGroupDataSource,
 		// CSPM (Security Hub)
 		NewCspmFindingsDataSource,
+		// where you can deploy — so no configuration has to hard-code a region slug
+		NewRegionsDataSource,
 	}
 }
 
