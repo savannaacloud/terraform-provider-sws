@@ -4,6 +4,9 @@ package provider
 import (
 	"context"
 	"fmt"
+	"net/url"
+
+	"github.com/hashicorp/terraform-plugin-framework/path"
 
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
@@ -70,10 +73,40 @@ func (r *CspmControlResource) Create(ctx context.Context, req resource.CreateReq
 	resp.Diagnostics.Append(resp.State.Set(ctx, plan)...)
 }
 
+// Read refreshes from the API: a control somebody re-enabled in the console leaves
+// state, and the reason is read back so `terraform import` yields a clean plan.
 func (r *CspmControlResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
 	var state CspmControlModel
 	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	cid := state.ControlID.ValueString()
+	if cid == "" {
+		cid = state.ID.ValueString()
+	}
+	var rows []struct {
+		ControlID string `json:"control_id"`
+		Reason    string `json:"reason"`
+	}
+	if err := r.client.Do("GET", "/api/security/cspm/disabled-controls?control_id="+url.QueryEscape(cid), nil, &rows); err != nil {
+		resp.Diagnostics.AddError("read disabled control", err.Error())
+		return
+	}
+	if len(rows) == 0 {
+		resp.State.RemoveResource(ctx) // re-enabled outside Terraform
+		return
+	}
+	state.ID = types.StringValue(rows[0].ControlID)
+	state.ControlID = types.StringValue(rows[0].ControlID)
+	state.Reason = types.StringValue(rows[0].Reason)
 	resp.Diagnostics.Append(resp.State.Set(ctx, state)...)
+}
+
+// ImportState adopts a control disabled in the console: the import id IS the control id.
+func (r *CspmControlResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
+	resource.ImportStatePassthroughID(ctx, path.Root("id"), req, resp)
+	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("control_id"), req.ID)...)
 }
 
 func (r *CspmControlResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {

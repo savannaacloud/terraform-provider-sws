@@ -120,6 +120,7 @@ func (r *DNSZoneResource) Read(ctx context.Context, req resource.ReadRequest, re
 		resp.Diagnostics.AddError("read dns zone", err.Error())
 		return
 	}
+	state.Name = types.StringValue(got.Name) // forces replacement when null after an import
 	state.Email = types.StringValue(got.Email)
 	state.TTL = types.Int64Value(got.TTL)
 	state.Status = types.StringValue(got.Status)

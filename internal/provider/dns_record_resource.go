@@ -108,6 +108,9 @@ func (r *DNSRecordResource) Read(ctx context.Context, req resource.ReadRequest, 
 		resp.Diagnostics.AddError("read dns record", err.Error())
 		return
 	}
+	state.ZoneID = types.StringValue(parts[0])
+	state.Name = types.StringValue(got.Name)
+	state.Type = types.StringValue(got.Type)
 	state.TTL = types.Int64Value(got.TTL)
 	state.Records, _ = types.ListValueFrom(ctx, types.StringType, got.Records)
 	resp.Diagnostics.Append(resp.State.Set(ctx, state)...)

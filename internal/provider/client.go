@@ -33,6 +33,22 @@ func (e *APIError) Error() string {
 	return fmt.Sprintf("savannaa API returned %d: %s", e.Status, e.Body)
 }
 
+// versionedPath pins every call to the versioned API surface. The unversioned
+// aliases still work but answer with Deprecation / Sunset headers (sunset
+// 2027-09-22), so the provider asks for /api/v1 explicitly and keeps working
+// when they are withdrawn. Resources keep writing plain "/api/…" paths.
+func versionedPath(path string) string {
+	switch {
+	case strings.HasPrefix(path, "/api/v1/"), strings.HasPrefix(path, "/auth/v1/"):
+		return path
+	case strings.HasPrefix(path, "/api/"):
+		return "/api/v1/" + strings.TrimPrefix(path, "/api/")
+	case strings.HasPrefix(path, "/auth/"):
+		return "/auth/v1/" + strings.TrimPrefix(path, "/auth/")
+	}
+	return path
+}
+
 func NewClient(baseURL, apiKey, project, region string) *Client {
 	// Defensive: customers who set SWS_API_URL=http://savannaa.com hit
 	// connect-refused on port 80 (prod only exposes 443). Force https
@@ -66,7 +82,7 @@ func (c *Client) Do(method, path string, body, out any) error {
 		reqBody = bytes.NewReader(b)
 	}
 
-	req, err := http.NewRequest(method, c.BaseURL+path, reqBody)
+	req, err := http.NewRequest(method, c.BaseURL+versionedPath(path), reqBody)
 	if err != nil {
 		return fmt.Errorf("build request: %w", err)
 	}

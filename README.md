@@ -54,7 +54,7 @@ Generate an API key in the Savannaa console (**Account → API Keys**).
 Then either set env vars:
 
 ```bash
-export SWS_API_URL="https://api.savannaa.com/v3"
+export SWS_API_URL="https://savannaa.com"
 export SWS_API_KEY="ctk_..."          # full key, not just the prefix
 export SWS_PROJECT_NAME="user-yourname"
 export SWS_REGION="ng-abuja-1"
@@ -64,7 +64,7 @@ Or put them in the `provider` block (do NOT commit `api_key` to git):
 
 ```hcl
 provider "sws" {
-  api_url      = "https://api.savannaa.com/v3"
+  api_url      = "https://savannaa.com"
   api_key      = var.sws_api_key
   project_name = "user-yourname"
   region       = "ng-abuja-1"
@@ -108,3 +108,20 @@ mv terraform-provider-sws ~/.terraform.d/plugins/registry.terraform.io/savannaac
 ## License
 
 MPL-2.0
+
+## Importing existing infrastructure
+
+Every resource supports `terraform import` and documents its import id on its registry
+page. A plan straight after an import must be empty; `ops/terraform_import_e2e.py`
+in the console repository proves that end to end (create through the API → import →
+plan) against a live deployment.
+
+```bash
+terraform import sws_network.app 8f14e45f-ceea-467a-9e38-0f2a1b3c4d5e
+terraform plan   # No changes.
+```
+
+## State and credentials
+
+See `docs/guides/state-and-credentials.md`: environment-variable auth (`SWS_API_KEY`),
+what to git-ignore, remote-state backends with locking, and OpenTofu state encryption.

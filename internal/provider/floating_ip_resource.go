@@ -95,6 +95,9 @@ func (r *FloatingIPResource) Read(ctx context.Context, req resource.ReadRequest,
 		FloatingIPAddress string `json:"floating_ip_address"`
 		FloatingNetworkID string `json:"floating_network_id"`
 		Description       string `json:"description"`
+		PortID            string `json:"port_id"`
+		InstanceID        string `json:"instance_id"`
+		DeviceID          string `json:"device_id"`
 	}
 	if state.ID.ValueString() == "" {
 		resp.State.RemoveResource(ctx)
@@ -112,6 +115,15 @@ func (r *FloatingIPResource) Read(ctx context.Context, req resource.ReadRequest,
 	state.Address = types.StringValue(got.FloatingIPAddress)
 	state.FloatingNetworkID = types.StringValue(got.FloatingNetworkID)
 	state.Description = types.StringValue(got.Description)
+	// what it is attached to, so an imported public IP does not plan a detach
+	switch {
+	case got.InstanceID != "":
+		state.InstanceID = types.StringValue(got.InstanceID)
+	case got.DeviceID != "":
+		state.InstanceID = types.StringValue(got.DeviceID)
+	case got.PortID == "":
+		state.InstanceID = types.StringNull()
+	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, state)...)
 }
 func (r *FloatingIPResource) Update(_ context.Context, _ resource.UpdateRequest, _ *resource.UpdateResponse) {

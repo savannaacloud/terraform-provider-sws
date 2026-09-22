@@ -98,6 +98,7 @@ func (r *PrivateDNSZoneResource) Read(ctx context.Context, req resource.ReadRequ
 		resp.Diagnostics.AddError("read private dns zone", err.Error())
 		return
 	}
+	state.Name = types.StringValue(got.Name) // forces replacement when null after an import
 	state.Status = types.StringValue(got.Status)
 	state.Description = types.StringValue(got.Description)
 	resp.Diagnostics.Append(resp.State.Set(ctx, state)...)

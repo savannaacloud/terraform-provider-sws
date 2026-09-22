@@ -66,6 +66,7 @@ func (r *ObjectBucketResource) Read(ctx context.Context, req resource.ReadReques
 		return
 	}
 	var got struct{}
+	state.Name = types.StringValue(state.ID.ValueString()) // the bucket name is its id
 	if state.ID.ValueString() == "" {
 		resp.State.RemoveResource(ctx)
 		return

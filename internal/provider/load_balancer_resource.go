@@ -132,6 +132,9 @@ func (r *LoadBalancerResource) Read(ctx context.Context, req resource.ReadReques
 	}
 	state.Name = types.StringValue(got.Name)
 	state.VipAddress = types.StringValue(got.VipAddress)
+	if got.VipSubnetID != "" { // forces replacement when null after an import
+		state.VipSubnetID = types.StringValue(got.VipSubnetID)
+	}
 	state.Status = types.StringValue(got.ProvisioningStatus)
 	state.Description = types.StringValue(got.Description)
 	resp.Diagnostics.Append(resp.State.Set(ctx, state)...)

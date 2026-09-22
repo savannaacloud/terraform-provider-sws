@@ -16,8 +16,8 @@ import (
 type KeypairResource struct{ client *Client }
 
 type KeypairModel struct {
-	Name       types.String `tfsdk:"name"`
-	PublicKey  types.String `tfsdk:"public_key"`
+	Name        types.String `tfsdk:"name"`
+	PublicKey   types.String `tfsdk:"public_key"`
 	Fingerprint types.String `tfsdk:"fingerprint"`
 }
 
@@ -98,6 +98,7 @@ func (r *KeypairResource) Read(ctx context.Context, req resource.ReadRequest, re
 	var all []struct {
 		Name        string `json:"name"`
 		Fingerprint string `json:"fingerprint"`
+		PublicKey   string `json:"public_key"`
 	}
 	if err := r.client.Do("GET", "/api/compute/keypairs", nil, &all); err != nil {
 		resp.Diagnostics.AddError("read keypair", err.Error())
@@ -107,6 +108,7 @@ func (r *KeypairResource) Read(ctx context.Context, req resource.ReadRequest, re
 	var got *struct {
 		Name        string `json:"name"`
 		Fingerprint string `json:"fingerprint"`
+		PublicKey   string `json:"public_key"`
 	}
 	for i := range all {
 		n := all[i].Name
@@ -120,6 +122,9 @@ func (r *KeypairResource) Read(ctx context.Context, req resource.ReadRequest, re
 		return
 	}
 	state.Fingerprint = types.StringValue(got.Fingerprint)
+	if got.PublicKey != "" { // so an imported keypair does not plan a replacement
+		state.PublicKey = types.StringValue(got.PublicKey)
+	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, state)...)
 }
 

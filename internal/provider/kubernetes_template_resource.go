@@ -102,7 +102,17 @@ func (r *KubernetesTemplateResource) Read(ctx context.Context, req resource.Read
 		return
 	}
 	var got struct {
-		ID string `json:"id"`
+		ID                string `json:"id"`
+		Name              string `json:"name"`
+		Image             string `json:"image_id"`
+		ImageAlt          string `json:"image"`
+		KeypairID         string `json:"keypair_id"`
+		ExternalNetworkID string `json:"external_network_id"`
+		DNSNameserver     string `json:"dns_nameserver"`
+		MasterFlavorID    string `json:"master_flavor_id"`
+		FlavorID          string `json:"flavor_id"`
+		CoeName           string `json:"coe"`
+		CoeAlt            string `json:"coe_name"`
 	}
 	if state.ID.ValueString() == "" {
 		resp.State.RemoveResource(ctx)
@@ -115,6 +125,20 @@ func (r *KubernetesTemplateResource) Read(ctx context.Context, req resource.Read
 			return
 		}
 	}
+	// every argument of a template forces replacement — read them back for imports
+	setIf := func(dst *types.String, v ...string) {
+		if s := firstSet(v...); s != "" {
+			*dst = types.StringValue(s)
+		}
+	}
+	setIf(&state.Name, got.Name)
+	setIf(&state.Image, got.Image, got.ImageAlt)
+	setIf(&state.KeypairID, got.KeypairID)
+	setIf(&state.ExternalNetworkID, got.ExternalNetworkID)
+	setIf(&state.DNSNameserver, got.DNSNameserver)
+	setIf(&state.MasterFlavorID, got.MasterFlavorID)
+	setIf(&state.FlavorID, got.FlavorID)
+	setIf(&state.CoeName, got.CoeName, got.CoeAlt)
 	resp.Diagnostics.Append(resp.State.Set(ctx, state)...)
 }
 func (r *KubernetesTemplateResource) Update(_ context.Context, _ resource.UpdateRequest, _ *resource.UpdateResponse) {

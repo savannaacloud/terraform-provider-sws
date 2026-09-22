@@ -99,6 +99,10 @@ func (r *LBHealthMonitorResource) Read(ctx context.Context, req resource.ReadReq
 		Timeout    int64  `json:"timeout"`
 		MaxRetries int64  `json:"max_retries"`
 		URLPath    string `json:"url_path"`
+		PoolID     string `json:"pool_id"`
+		Pools      []struct {
+			ID string `json:"id"`
+		} `json:"pools"`
 	}
 	if state.ID.ValueString() == "" {
 		resp.State.RemoveResource(ctx)
@@ -112,6 +116,17 @@ func (r *LBHealthMonitorResource) Read(ctx context.Context, req resource.ReadReq
 		}
 		resp.Diagnostics.AddError("read health monitor", err.Error())
 		return
+	}
+	// the parent id and protocol force replacement: read them back or an imported
+	// child plans a destroy + create
+	if got.Type != "" {
+		state.Type = types.StringValue(got.Type)
+	}
+	switch {
+	case got.PoolID != "":
+		state.PoolID = types.StringValue(got.PoolID)
+	case len(got.Pools) > 0 && got.Pools[0].ID != "":
+		state.PoolID = types.StringValue(got.Pools[0].ID)
 	}
 	state.Delay = types.Int64Value(got.Delay)
 	state.Timeout = types.Int64Value(got.Timeout)

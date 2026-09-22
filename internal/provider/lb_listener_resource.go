@@ -60,10 +60,10 @@ func (r *LBListenerResource) Create(ctx context.Context, req resource.CreateRequ
 		return
 	}
 	body := map[string]any{
-		"name":             plan.Name.ValueString(),
-		"loadbalancer_id":  plan.LoadBalancerID.ValueString(),
-		"protocol":         plan.Protocol.ValueString(),
-		"protocol_port":    plan.ProtocolPort.ValueInt64(),
+		"name":            plan.Name.ValueString(),
+		"loadbalancer_id": plan.LoadBalancerID.ValueString(),
+		"protocol":        plan.Protocol.ValueString(),
+		"protocol_port":   plan.ProtocolPort.ValueInt64(),
 	}
 	if !plan.DefaultPoolID.IsNull() && plan.DefaultPoolID.ValueString() != "" {
 		body["default_pool_id"] = plan.DefaultPoolID.ValueString()
@@ -85,11 +85,13 @@ func (r *LBListenerResource) Read(ctx context.Context, req resource.ReadRequest,
 		return
 	}
 	var got struct {
-		ID            string `json:"id"`
-		Name          string `json:"name"`
-		Protocol      string `json:"protocol"`
-		ProtocolPort  int64  `json:"protocol_port"`
-		DefaultPoolID string `json:"default_pool_id"`
+		ID             string `json:"id"`
+		Name           string `json:"name"`
+		Protocol       string `json:"protocol"`
+		ProtocolPort   int64  `json:"protocol_port"`
+		DefaultPoolID  string `json:"default_pool_id"`
+		LoadBalancerID string `json:"loadbalancer_id"`
+		LBID           string `json:"load_balancer_id"`
 	}
 	if state.ID.ValueString() == "" {
 		resp.State.RemoveResource(ctx)
@@ -104,7 +106,15 @@ func (r *LBListenerResource) Read(ctx context.Context, req resource.ReadRequest,
 		resp.Diagnostics.AddError("read listener", err.Error())
 		return
 	}
+	// the parent id and protocol force replacement: read them back or an imported
+	// child plans a destroy + create
 	state.Name = types.StringValue(got.Name)
+	if got.Protocol != "" {
+		state.Protocol = types.StringValue(got.Protocol)
+	}
+	if lb := firstSet(got.LoadBalancerID, got.LBID); lb != "" {
+		state.LoadBalancerID = types.StringValue(lb)
+	}
 	state.ProtocolPort = types.Int64Value(got.ProtocolPort)
 	if got.DefaultPoolID != "" {
 		state.DefaultPoolID = types.StringValue(got.DefaultPoolID)

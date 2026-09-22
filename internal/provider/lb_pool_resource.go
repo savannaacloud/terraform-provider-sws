@@ -85,9 +85,13 @@ func (r *LBPoolResource) Read(ctx context.Context, req resource.ReadRequest, res
 		return
 	}
 	var got struct {
-		ID          string `json:"id"`
-		Name        string `json:"name"`
-		LBAlgorithm string `json:"lb_algorithm"`
+		ID             string `json:"id"`
+		Name           string `json:"name"`
+		LBAlgorithm    string `json:"lb_algorithm"`
+		Protocol       string `json:"protocol"`
+		LoadBalancerID string `json:"loadbalancer_id"`
+		LBID           string `json:"load_balancer_id"`
+		ListenerID     string `json:"listener_id"`
 	}
 	if state.ID.ValueString() == "" {
 		resp.State.RemoveResource(ctx)
@@ -102,7 +106,15 @@ func (r *LBPoolResource) Read(ctx context.Context, req resource.ReadRequest, res
 		resp.Diagnostics.AddError("read pool", err.Error())
 		return
 	}
+	// the parent id and protocol force replacement: read them back or an imported
+	// child plans a destroy + create
 	state.Name = types.StringValue(got.Name)
+	if got.Protocol != "" {
+		state.Protocol = types.StringValue(got.Protocol)
+	}
+	if lb := firstSet(got.LoadBalancerID, got.LBID); lb != "" {
+		state.LoadBalancerID = types.StringValue(lb)
+	}
 	state.LBAlgorithm = types.StringValue(got.LBAlgorithm)
 	resp.Diagnostics.Append(resp.State.Set(ctx, state)...)
 }

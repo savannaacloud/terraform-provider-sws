@@ -31,3 +31,11 @@ resource "sws_cspm_suppression" "legacy_sg" {
 ## Attribute Reference
 
 - `id` (string) — `<control_id>|<resource_arn>`.
+
+## Import
+
+The import id is `<control_id>|<resource_arn>` — the pair that identifies a suppression. The reason is read back, so the plan after the import is empty.
+
+```shell
+terraform import sws_cspm_suppression.<local_name> "SAV-EBS.1|arn:savannaa:compute:ng-abuja-1:proj-…:instance/2f1b3a4c"
+```

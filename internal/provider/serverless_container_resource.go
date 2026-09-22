@@ -84,8 +84,11 @@ func (r *ServerlessContainerResource) Read(ctx context.Context, req resource.Rea
 		return
 	}
 	var got struct {
-		Status  string `json:"status"`
-		Address string `json:"address"`
+		Status    string `json:"status"`
+		Address   string `json:"address"`
+		Name      string `json:"name"`
+		Image     string `json:"image"`
+		NetworkID string `json:"network_id"`
 	}
 	if state.ID.ValueString() == "" {
 		resp.State.RemoveResource(ctx)
@@ -99,6 +102,16 @@ func (r *ServerlessContainerResource) Read(ctx context.Context, req resource.Rea
 		}
 		resp.Diagnostics.AddError("read container", err.Error())
 		return
+	}
+	// name / image / network_id force replacement — read them back for imports
+	if got.Name != "" {
+		state.Name = types.StringValue(got.Name)
+	}
+	if got.Image != "" {
+		state.Image = types.StringValue(got.Image)
+	}
+	if got.NetworkID != "" {
+		state.NetworkID = types.StringValue(got.NetworkID)
 	}
 	state.Status = types.StringValue(got.Status)
 	state.Address = types.StringValue(got.Address)

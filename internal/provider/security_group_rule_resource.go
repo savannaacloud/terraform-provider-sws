@@ -8,8 +8,8 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
-	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
@@ -122,8 +122,20 @@ func (r *SecurityGroupRuleResource) Read(ctx context.Context, req resource.ReadR
 	if resp.Diagnostics.HasError() {
 		return
 	}
+	// ⚠ Every argument of a rule forces replacement, so a Read that only checks the
+	// id leaves them null after an import and the adopted rule is planned for
+	// destruction. Read the whole rule back.
 	var got struct {
-		ID string `json:"id"`
+		ID              string  `json:"id"`
+		SecurityGroupID string  `json:"security_group_id"`
+		Direction       string  `json:"direction"`
+		Protocol        *string `json:"protocol"`
+		EtherType       string  `json:"ether_type"`
+		PortRangeMin    *int64  `json:"port_range_min"`
+		PortRangeMax    *int64  `json:"port_range_max"`
+		RemoteIPPrefix  *string `json:"remote_ip_prefix"`
+		RemoteGroupID   *string `json:"remote_group_id"`
+		Description     string  `json:"description"`
 	}
 	if state.ID.ValueString() == "" {
 		resp.State.RemoveResource(ctx)
@@ -143,6 +155,14 @@ func (r *SecurityGroupRuleResource) Read(ctx context.Context, req resource.ReadR
 		resp.Diagnostics.AddError("read sg rule", err.Error())
 		return
 	}
+	state.SecurityGroupID = types.StringValue(got.SecurityGroupID)
+	state.Direction = types.StringValue(got.Direction)
+	state.EtherType = types.StringValue(got.EtherType)
+	state.Description = types.StringValue(got.Description)
+	state.Protocol = optString(got.Protocol)
+	state.RemoteIPPrefix = optString(got.RemoteIPPrefix)
+	state.PortRangeMin = optInt(got.PortRangeMin)
+	state.PortRangeMax = optInt(got.PortRangeMax)
 	resp.Diagnostics.Append(resp.State.Set(ctx, state)...)
 }
 func (r *SecurityGroupRuleResource) Update(_ context.Context, _ resource.UpdateRequest, _ *resource.UpdateResponse) {

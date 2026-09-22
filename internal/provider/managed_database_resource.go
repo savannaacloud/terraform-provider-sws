@@ -16,16 +16,16 @@ import (
 
 type ManagedDatabaseResource struct{ client *Client }
 type ManagedDatabaseModel struct {
-	ID         types.String `tfsdk:"id"`
-	Name       types.String `tfsdk:"name"`
-	Datastore  types.String `tfsdk:"datastore"`
-	Version    types.String `tfsdk:"version"`
-	FlavorID   types.String `tfsdk:"flavor_id"`
-	Size       types.Int64  `tfsdk:"size"`
-	NetworkID  types.String `tfsdk:"network_id"`
-	RootEnabled types.Bool  `tfsdk:"root_enabled"`
-	Status     types.String `tfsdk:"status"`
-	Address    types.String `tfsdk:"address"`
+	ID          types.String `tfsdk:"id"`
+	Name        types.String `tfsdk:"name"`
+	Datastore   types.String `tfsdk:"datastore"`
+	Version     types.String `tfsdk:"version"`
+	FlavorID    types.String `tfsdk:"flavor_id"`
+	Size        types.Int64  `tfsdk:"size"`
+	NetworkID   types.String `tfsdk:"network_id"`
+	RootEnabled types.Bool   `tfsdk:"root_enabled"`
+	Status      types.String `tfsdk:"status"`
+	Address     types.String `tfsdk:"address"`
 }
 
 func NewManagedDatabaseResource() resource.Resource { return &ManagedDatabaseResource{} }
@@ -129,11 +129,24 @@ func (r *ManagedDatabaseResource) Read(ctx context.Context, req resource.ReadReq
 		return
 	}
 	var got struct {
-		Name    string `json:"name"`
-		Status  string `json:"status"`
-		Address string `json:"address"`
-		IP      string `json:"ip"`
-		Size    int64  `json:"size"`
+		Name      string `json:"name"`
+		Datastore struct {
+			Type    string `json:"type"`
+			Version string `json:"version"`
+		} `json:"datastore"`
+		Flavor struct {
+			ID   string `json:"id"`
+			Name string `json:"name"`
+		} `json:"flavor"`
+		Volume struct {
+			Size int64 `json:"size"`
+		} `json:"volume"`
+		NetworkID   string `json:"network_id"`
+		RootEnabled bool   `json:"root_enabled"`
+		Status      string `json:"status"`
+		Address     string `json:"address"`
+		IP          string `json:"ip"`
+		Size        int64  `json:"size"`
 	}
 	if state.ID.ValueString() == "" {
 		resp.State.RemoveResource(ctx)
@@ -149,12 +162,31 @@ func (r *ManagedDatabaseResource) Read(ctx context.Context, req resource.ReadReq
 		return
 	}
 	state.Status = types.StringValue(got.Status)
+	state.Name = types.StringValue(got.Name)
+	// everything an import needs: without these the adopted database plans a replacement
+	if got.Datastore.Type != "" {
+		state.Datastore = types.StringValue(got.Datastore.Type)
+	}
+	if got.Datastore.Version != "" {
+		state.Version = types.StringValue(got.Datastore.Version)
+	}
+	if got.Flavor.ID != "" {
+		state.FlavorID = types.StringValue(got.Flavor.ID)
+	}
+	if got.NetworkID != "" {
+		state.NetworkID = types.StringValue(got.NetworkID)
+	}
+	state.RootEnabled = types.BoolValue(got.RootEnabled)
 	if got.Address != "" {
 		state.Address = types.StringValue(got.Address)
 	} else if got.IP != "" {
 		state.Address = types.StringValue(got.IP)
 	}
-	state.Size = types.Int64Value(got.Size)
+	if got.Size > 0 {
+		state.Size = types.Int64Value(got.Size)
+	} else if got.Volume.Size > 0 {
+		state.Size = types.Int64Value(got.Volume.Size)
+	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, state)...)
 }
 func (r *ManagedDatabaseResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {

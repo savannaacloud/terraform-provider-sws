@@ -94,9 +94,9 @@ func (r *KubernetesClusterResource) Create(ctx context.Context, req resource.Cre
 	var status, api string
 	for time.Now().Before(deadline) {
 		var c struct {
-			Status     string `json:"status"`
-			APIAddress string `json:"api_address"`
-			MasterCount int64 `json:"master_count"`
+			Status      string `json:"status"`
+			APIAddress  string `json:"api_address"`
+			MasterCount int64  `json:"master_count"`
 		}
 		if err := r.client.Do("GET", "/api/orchestration/clusters/"+id, nil, &c); err == nil {
 			status = c.Status
@@ -127,10 +127,15 @@ func (r *KubernetesClusterResource) Read(ctx context.Context, req resource.ReadR
 		return
 	}
 	var got struct {
-		Status      string `json:"status"`
-		APIAddress  string `json:"api_address"`
-		NodeCount   int64  `json:"node_count"`
-		MasterCount int64  `json:"master_count"`
+		Status            string `json:"status"`
+		Name              string `json:"name"`
+		ClusterTemplateID string `json:"cluster_template_id"`
+		TemplateID        string `json:"template_id"`
+		KeypairID         string `json:"keypair"`
+		Keypair           string `json:"keypair_id"`
+		APIAddress        string `json:"api_address"`
+		NodeCount         int64  `json:"node_count"`
+		MasterCount       int64  `json:"master_count"`
 	}
 	if state.ID.ValueString() == "" {
 		resp.State.RemoveResource(ctx)
@@ -144,6 +149,16 @@ func (r *KubernetesClusterResource) Read(ctx context.Context, req resource.ReadR
 		}
 		resp.Diagnostics.AddError("read k8s cluster", err.Error())
 		return
+	}
+	// name / template / keypair force replacement — read them back for imports
+	if got.Name != "" {
+		state.Name = types.StringValue(got.Name)
+	}
+	if t := firstSet(got.ClusterTemplateID, got.TemplateID); t != "" {
+		state.ClusterTemplateID = types.StringValue(t)
+	}
+	if k := firstSet(got.KeypairID, got.Keypair); k != "" {
+		state.KeypairID = types.StringValue(k)
 	}
 	state.Status = types.StringValue(got.Status)
 	state.APIAddress = types.StringValue(got.APIAddress)

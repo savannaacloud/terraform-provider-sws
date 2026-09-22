@@ -110,12 +110,12 @@ func (r *NetworkResource) Create(ctx context.Context, req resource.CreateRequest
 	plan.SubnetID = types.StringValue("")
 	if cidr != "" {
 		subBody := map[string]any{
-			"name":             plan.Name.ValueString() + "-subnet",
-			"network_id":       got.ID,
-			"cidr":             cidr,
-			"ip_version":       4,
-			"enable_dhcp":      true,
-			"dns_nameservers":  []string{"1.1.1.1", "8.8.8.8"},
+			"name":            plan.Name.ValueString() + "-subnet",
+			"network_id":      got.ID,
+			"cidr":            cidr,
+			"ip_version":      4,
+			"enable_dhcp":     true,
+			"dns_nameservers": []string{"1.1.1.1", "8.8.8.8"},
 		}
 		var sub struct {
 			ID string `json:"id"`
@@ -139,9 +139,10 @@ func (r *NetworkResource) Read(ctx context.Context, req resource.ReadRequest, re
 		return
 	}
 	var got struct {
-		ID          string `json:"id"`
-		Name        string `json:"name"`
-		Description string `json:"description"`
+		ID          string   `json:"id"`
+		Name        string   `json:"name"`
+		Description string   `json:"description"`
+		SubnetIDs   []string `json:"subnet_ids"`
 	}
 	if state.ID.ValueString() == "" {
 		resp.State.RemoveResource(ctx)
@@ -158,6 +159,13 @@ func (r *NetworkResource) Read(ctx context.Context, req resource.ReadRequest, re
 	}
 	state.Name = types.StringValue(got.Name)
 	state.Description = types.StringValue(got.Description)
+	// ⚠ cidr / subnet_id are create-time conveniences (the provider can make an inline
+	// /24). They are deliberately NOT read back: a network managed together with its own
+	// sws_subnet would then differ from its configuration and plan a replacement right
+	// after an import. Found by ops/terraform_import_e2e.py.
+	if len(got.SubnetIDs) == 1 && !state.SubnetID.IsNull() {
+		state.SubnetID = types.StringValue(got.SubnetIDs[0])
+	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, state)...)
 }
 

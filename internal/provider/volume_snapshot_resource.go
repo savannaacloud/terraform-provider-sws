@@ -111,6 +111,12 @@ func (r *VolumeSnapshotResource) Read(ctx context.Context, req resource.ReadRequ
 	}
 	state.Status = types.StringValue(got.Status)
 	state.Description = types.StringValue(got.Description)
+	// name and volume_id force replacement — an import that leaves them null plans a
+	// destroy + create of the adopted snapshot
+	state.Name = types.StringValue(got.Name)
+	if got.VolumeID != "" {
+		state.VolumeID = types.StringValue(got.VolumeID)
+	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, state)...)
 }
 func (r *VolumeSnapshotResource) Update(_ context.Context, _ resource.UpdateRequest, _ *resource.UpdateResponse) {

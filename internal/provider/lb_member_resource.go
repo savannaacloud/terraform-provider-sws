@@ -9,8 +9,8 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
-	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
@@ -98,8 +98,11 @@ func (r *LBMemberResource) Read(ctx context.Context, req resource.ReadRequest, r
 		return
 	}
 	var got struct {
-		ID     string `json:"id"`
-		Weight int64  `json:"weight"`
+		ID           string `json:"id"`
+		Weight       int64  `json:"weight"`
+		Address      string `json:"address"`
+		ProtocolPort int64  `json:"protocol_port"`
+		SubnetID     string `json:"subnet_id"`
 	}
 	err := r.client.Do("GET", "/api/orchestration/pools/"+parts[0]+"/members/"+parts[1], nil, &got)
 	if err != nil {
@@ -109,6 +112,17 @@ func (r *LBMemberResource) Read(ctx context.Context, req resource.ReadRequest, r
 		}
 		resp.Diagnostics.AddError("read member", err.Error())
 		return
+	}
+	// address / port / subnet force replacement; pool_id comes from the import id
+	state.PoolID = types.StringValue(parts[0])
+	if got.Address != "" {
+		state.Address = types.StringValue(got.Address)
+	}
+	if got.ProtocolPort > 0 {
+		state.ProtocolPort = types.Int64Value(got.ProtocolPort)
+	}
+	if got.SubnetID != "" {
+		state.SubnetID = types.StringValue(got.SubnetID)
 	}
 	state.Weight = types.Int64Value(got.Weight)
 	resp.Diagnostics.Append(resp.State.Set(ctx, state)...)

@@ -22,7 +22,7 @@ type SwsProvider struct {
 // SwsProviderModel mirrors the HCL block:
 //
 //	provider "sws" {
-//	  api_url      = "https://api.savannaa.com/v3"
+//	  api_url      = "https://savannaa.com"
 //	  api_key      = "ctk_..."
 //	  project_name = "user-..."
 //	  region       = "ng-abuja-1"
@@ -38,6 +38,9 @@ type SwsProviderModel struct {
 	ProjectName types.String `tfsdk:"project_name"`
 	Region      types.String `tfsdk:"region"`
 }
+
+// DefaultAPIURL is where the provider talks to Savannaa when nothing else is set.
+const DefaultAPIURL = "https://savannaa.com"
 
 func New(version string) func() provider.Provider {
 	return func() provider.Provider {
@@ -55,7 +58,7 @@ func (p *SwsProvider) Schema(_ context.Context, _ provider.SchemaRequest, resp *
 		Description: "Provider for Savannaa Cloud. Manages compute instances, networks, keypairs, and security groups via the Savannaa API.",
 		Attributes: map[string]schema.Attribute{
 			"api_url": schema.StringAttribute{
-				MarkdownDescription: "Savannaa API base URL. Defaults to env var `SWS_API_URL`, then `https://api.savannaa.com/v3`.",
+				MarkdownDescription: "Savannaa API base URL. Defaults to env var `SWS_API_URL`, then `https://savannaa.com`. Requests are sent to the versioned API (`/api/v1/…`).",
 				Optional:            true,
 			},
 			"api_key": schema.StringAttribute{
@@ -81,10 +84,10 @@ func (p *SwsProvider) Configure(ctx context.Context, req provider.ConfigureReque
 	// reports (especially Windows-only ones) where the underlying
 	// hashicorp/go-plugin output is otherwise the only signal.
 	tflog.Info(ctx, "sws provider startup", map[string]any{
-		"version":      p.version,
-		"os":           runtime.GOOS,
-		"arch":         runtime.GOARCH,
-		"go_version":   runtime.Version(),
+		"version":                  p.version,
+		"os":                       runtime.GOOS,
+		"arch":                     runtime.GOARCH,
+		"go_version":               runtime.Version(),
 		"sws_api_url_env_set":      os.Getenv("SWS_API_URL") != "",
 		"sws_api_key_env_set":      os.Getenv("SWS_API_KEY") != "",
 		"sws_region_env_set":       os.Getenv("SWS_REGION") != "",
@@ -97,7 +100,10 @@ func (p *SwsProvider) Configure(ctx context.Context, req provider.ConfigureReque
 		return
 	}
 
-	apiURL := firstSet(data.APIURL.ValueString(), os.Getenv("SWS_API_URL"), "https://api.savannaa.com/v3")
+	// ⚠ The default used to be https://api.savannaa.com/v3 — a host that answers
+	// nothing — while every doc said https://savannaa.com. Anybody who did not set
+	// SWS_API_URL got a provider that could not connect on the first plan.
+	apiURL := firstSet(data.APIURL.ValueString(), os.Getenv("SWS_API_URL"), DefaultAPIURL)
 	apiKey := firstSet(data.APIKey.ValueString(), os.Getenv("SWS_API_KEY"))
 	project := firstSet(data.ProjectName.ValueString(), os.Getenv("SWS_PROJECT_NAME"))
 	region := firstSet(data.Region.ValueString(), os.Getenv("SWS_REGION"), "ng-abuja-1")

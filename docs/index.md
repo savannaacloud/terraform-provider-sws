@@ -19,7 +19,7 @@ terraform {
   required_providers {
     sws = {
       source  = "savannaacloud/sws"
-      version = "~> 0.4"
+      version = "~> 0.5"
     }
   }
 }
@@ -27,8 +27,8 @@ terraform {
 provider "sws" {
   # Reads SWS_API_URL / SWS_API_KEY / SWS_PROJECT_NAME / SWS_REGION
   # from the environment by default. Or set them explicitly:
-  api_url      = "https://savannaa.com"
-  api_key      = var.sws_api_key
+  api_url      = "https://savannaa.com"   # the default
+  api_key      = var.sws_api_key          # better: leave it out and export SWS_API_KEY
   project_name = "user-yourname"
   region       = "ng-abuja-1"
 }
@@ -71,7 +71,25 @@ export SWS_PROJECT_NAME="user-yourname"
 export SWS_REGION="ng-abuja-1"        # or ng-lagos-1
 ```
 
-Or pass them in the `provider` block (never commit the key to git).
+Or pass them in the `provider` block (never commit the key to git — mark the variable
+`sensitive = true` and supply it as `TF_VAR_sws_api_key`).
+
+See the [state, credentials and importing guide](guides/state-and-credentials.md) for
+remote-state backends, what to git-ignore, and how to adopt infrastructure that already
+exists.
+
+## Importing what the console created
+
+Every resource in this provider supports `terraform import`, and each resource page
+documents its import id. The rule that matters: **a `terraform plan` straight after an
+import must report no changes** — that is verified end to end (create through the API →
+import → plan) before each release, so an adopted resource is never planned for
+replacement.
+
+```bash
+terraform import sws_network.app 8f14e45f-ceea-467a-9e38-0f2a1b3c4d5e
+terraform plan          # No changes. Your infrastructure matches the configuration.
+```
 
 ## Schema
 
@@ -82,7 +100,7 @@ Or pass them in the `provider` block (never commit the key to git).
 - `project_name` (String) — Project name. Default env `SWS_PROJECT_NAME`.
 - `region` (String) — `ng-abuja-1` or `ng-lagos-1`. Default `ng-abuja-1` or env `SWS_REGION`.
 
-## What's in v0.4
+## What's in v0.5
 
 37 resources + 4 data sources covering most of the Savannaa platform.
 

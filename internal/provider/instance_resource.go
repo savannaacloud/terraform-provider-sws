@@ -1,9 +1,10 @@
 // sws_instance — compute server (virtual machine) on Savannaa.
 //
 // CRUD maps to:
-//   create:  POST   /api/compute/servers
-//   read:    GET    /api/compute/servers/{id}
-//   delete:  DELETE /api/compute/servers/{id}
+//
+//	create:  POST   /api/compute/servers
+//	read:    GET    /api/compute/servers/{id}
+//	delete:  DELETE /api/compute/servers/{id}
 //
 // Updates are not supported by the upstream API for the fields a user
 // would change in HCL (flavor + image + network are immutable post-
@@ -43,7 +44,6 @@ type InstanceModel struct {
 	Region           types.String `tfsdk:"region"`
 	AvailabilityZone types.String `tfsdk:"availability_zone"`
 }
-
 
 // isUUID returns true if s looks like an OpenStack/Glance UUID
 // (xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx).
@@ -319,9 +319,19 @@ func (r *InstanceResource) Create(ctx context.Context, req resource.CreateReques
 // serverGetResponse mirrors the python-backend _fmt_server() shape.
 // addresses is a {network_name: [{addr, OS-EXT-IPS:type, ...}, ...]} dict.
 type serverGetResponse struct {
-	ID               string                      `json:"id"`
-	Name             string                      `json:"name"`
-	Status           string                      `json:"status"`
+	ID     string `json:"id"`
+	Name   string `json:"name"`
+	Status string `json:"status"`
+	Flavor struct {
+		ID           string `json:"id"`
+		Name         string `json:"name"`
+		OriginalName string `json:"original_name"`
+	} `json:"flavor"`
+	Image struct {
+		ID   string `json:"id"`
+		Name string `json:"name"`
+	} `json:"image"`
+	KeyName          string                      `json:"key_name"`
 	Addresses        map[string][]map[string]any `json:"addresses"`
 	OSFamily         string                      `json:"os_family"`
 	DefaultLoginUser string                      `json:"default_login_user"`
@@ -378,12 +388,28 @@ func (r *InstanceResource) Read(ctx context.Context, req resource.ReadRequest, r
 	}
 	state.Name = types.StringValue(got.Name)
 	state.Status = types.StringValue(got.Status)
+	// ⚠ plan / image / keypair / network_id / public_ip all force replacement. An import
+	// that leaves them null plans a destroy + create of a running instance, which is the
+	// worst possible outcome of "adopt what the console made". Read them back.
+	if n := firstSet(got.Flavor.OriginalName, got.Flavor.Name, got.Flavor.ID); n != "" {
+		state.Plan = types.StringValue(n)
+	}
+	if got.Image.ID != "" {
+		state.Image = types.StringValue(got.Image.ID)
+	}
+	if got.KeyName != "" {
+		state.KeypairID = types.StringValue(got.KeyName)
+	}
+	if netID := r.firstNetworkID(got.ID); netID != "" {
+		state.NetworkID = types.StringValue(netID)
+	}
 	pub, fixed := extractIPs(got.Addresses)
 	ip := pub
 	if ip == "" {
 		ip = fixed
 	}
 	state.IPAddress = types.StringValue(ip)
+	state.PublicIP = types.BoolValue(pub != "")
 	state.OSFamily = types.StringValue(got.OSFamily)
 	state.DefaultLoginUser = types.StringValue(got.DefaultLoginUser)
 	state.Region = types.StringValue(got.Region)
@@ -413,4 +439,25 @@ func (r *InstanceResource) Delete(ctx context.Context, req resource.DeleteReques
 
 func (r *InstanceResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
 	resource.ImportStatePassthroughID(ctx, path.Root("id"), req, resp)
+}
+
+// firstNetworkID: the network an instance is attached to. The server document lists
+// addresses by network NAME, so the id comes from its interfaces.
+func (r *InstanceResource) firstNetworkID(serverID string) string {
+	var ifaces []struct {
+		NetID     string `json:"net_id"`
+		NetworkID string `json:"network_id"`
+	}
+	if err := r.client.Do("GET", "/api/compute/servers/"+serverID+"/interfaces", nil, &ifaces); err != nil {
+		return ""
+	}
+	for _, i := range ifaces {
+		if i.NetID != "" {
+			return i.NetID
+		}
+		if i.NetworkID != "" {
+			return i.NetworkID
+		}
+	}
+	return ""
 }

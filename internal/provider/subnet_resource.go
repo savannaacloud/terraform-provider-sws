@@ -47,12 +47,12 @@ func (r *SubnetResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 	resp.Schema = schema.Schema{
 		MarkdownDescription: "A Neutron subnet on an existing network.",
 		Attributes: map[string]schema.Attribute{
-			"id":         schema.StringAttribute{Computed: true, PlanModifiers: keep},
-			"network_id": schema.StringAttribute{Required: true, PlanModifiers: replace},
-			"name":       schema.StringAttribute{Required: true},
-			"cidr":       schema.StringAttribute{Required: true, PlanModifiers: replace},
-			"ip_version": schema.Int64Attribute{Optional: true, Computed: true},
-			"gateway_ip": schema.StringAttribute{Optional: true, Computed: true},
+			"id":          schema.StringAttribute{Computed: true, PlanModifiers: keep},
+			"network_id":  schema.StringAttribute{Required: true, PlanModifiers: replace},
+			"name":        schema.StringAttribute{Required: true},
+			"cidr":        schema.StringAttribute{Required: true, PlanModifiers: replace},
+			"ip_version":  schema.Int64Attribute{Optional: true, Computed: true},
+			"gateway_ip":  schema.StringAttribute{Optional: true, Computed: true},
 			"enable_dhcp": schema.BoolAttribute{Optional: true, Computed: true},
 			"dns_nameservers": schema.ListAttribute{
 				Optional:    true,
@@ -137,6 +137,10 @@ func (r *SubnetResource) Read(ctx context.Context, req resource.ReadRequest, res
 		return
 	}
 	state.Name = types.StringValue(got.Name)
+	// ⚠ cidr and network_id force replacement, so an import that leaves them null
+	// plans a destroy + create of an adopted subnet. Read them back.
+	state.CIDR = types.StringValue(got.CIDR)
+	state.NetworkID = types.StringValue(got.NetworkID)
 	state.GatewayIP = types.StringValue(got.GatewayIP)
 	state.IPVersion = types.Int64Value(got.IPVersion)
 	state.EnableDHCP = types.BoolValue(got.EnableDHCP)

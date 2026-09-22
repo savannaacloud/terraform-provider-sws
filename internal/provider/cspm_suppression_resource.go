@@ -4,7 +4,10 @@ package provider
 import (
 	"context"
 	"fmt"
+	"net/url"
+	"strings"
 
+	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
@@ -74,10 +77,51 @@ func (r *CspmSuppressionResource) Create(ctx context.Context, req resource.Creat
 	resp.Diagnostics.Append(resp.State.Set(ctx, plan)...)
 }
 
+// Read refreshes from the API so a suppression restored in the console leaves state,
+// and so `terraform import` can fill the reason instead of planning a change.
 func (r *CspmSuppressionResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
 	var state CspmSuppressionModel
 	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	cid, arn := state.ControlID.ValueString(), state.ResourceArn.ValueString()
+	if cid == "" || arn == "" { // imported: the id is "<control_id>|<resource_arn>"
+		if parts := strings.SplitN(state.ID.ValueString(), "|", 2); len(parts) == 2 {
+			cid, arn = parts[0], parts[1]
+		}
+	}
+	var rows []struct {
+		ControlID   string `json:"control_id"`
+		ResourceArn string `json:"resource_arn"`
+		Reason      string `json:"reason"`
+	}
+	q := "?control_id=" + url.QueryEscape(cid) + "&resource_arn=" + url.QueryEscape(arn)
+	if err := r.client.Do("GET", "/api/security/cspm/suppressions"+q, nil, &rows); err != nil {
+		resp.Diagnostics.AddError("read suppression", err.Error())
+		return
+	}
+	if len(rows) == 0 {
+		resp.State.RemoveResource(ctx) // restored outside Terraform
+		return
+	}
+	state.ID = types.StringValue(rows[0].ControlID + "|" + rows[0].ResourceArn)
+	state.ControlID = types.StringValue(rows[0].ControlID)
+	state.ResourceArn = types.StringValue(rows[0].ResourceArn)
+	state.Reason = types.StringValue(rows[0].Reason)
 	resp.Diagnostics.Append(resp.State.Set(ctx, state)...)
+}
+
+// ImportState adopts a suppression made in the console. Import id: "<control_id>|<resource_arn>".
+func (r *CspmSuppressionResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
+	parts := strings.SplitN(req.ID, "|", 2)
+	if len(parts) != 2 || parts[0] == "" || parts[1] == "" {
+		resp.Diagnostics.AddError("invalid import id", "expected \"<control_id>|<resource_arn>\", e.g. SAV-EBS.1|arn:savannaa:compute:ng-abuja-1:…:instance/2f1b3a4c")
+		return
+	}
+	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), req.ID)...)
+	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("control_id"), parts[0])...)
+	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("resource_arn"), parts[1])...)
 }
 
 func (r *CspmSuppressionResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {

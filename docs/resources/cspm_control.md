@@ -29,3 +29,11 @@ resource "sws_cspm_control" "no_ebs" {
 ## Attribute Reference
 
 - `id` (string) — the control id.
+
+## Import
+
+The import id is the **control id**. Terraform reads the reason back from the API, so a plan straight after the import is empty.
+
+```shell
+terraform import sws_cspm_control.<local_name> "SAV-EBS.1"
+```
